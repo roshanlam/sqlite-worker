@@ -1,5 +1,4 @@
 import unittest
-import time
 import os
 from sqlite_worker import SqliteWorker
 
@@ -10,13 +9,11 @@ class TestTransactionSupport(unittest.TestCase):
     def setUp(self):
         self.db_file = 'test_transactions.db'
         self.worker = SqliteWorker(self.db_file)
-        time.sleep(0.5)  # Allow worker to initialize
         
         # Create test table
         self.worker.execute(
             "CREATE TABLE IF NOT EXISTS accounts (id INTEGER PRIMARY KEY, balance INTEGER)"
         )
-        time.sleep(0.5)
     
     def tearDown(self):
         self.worker.close()
@@ -30,7 +27,6 @@ class TestTransactionSupport(unittest.TestCase):
         self.worker.execute("INSERT INTO accounts (id, balance) VALUES (?, ?)", (2, 200))
         self.worker.commit_transaction()
         
-        time.sleep(1)
         
         token = self.worker.execute("SELECT * FROM accounts ORDER BY id")
         results = self.worker.fetch_results(token)
@@ -43,14 +39,12 @@ class TestTransactionSupport(unittest.TestCase):
         """Test rolling back a transaction."""
         # Insert initial data
         self.worker.execute("INSERT INTO accounts (id, balance) VALUES (?, ?)", (1, 100))
-        time.sleep(1)
         
         # Start transaction and insert more data
         self.worker.begin_transaction()
         self.worker.execute("INSERT INTO accounts (id, balance) VALUES (?, ?)", (2, 200))
         self.worker.rollback_transaction()
         
-        time.sleep(1)
         
         # Should only have the first record
         token = self.worker.execute("SELECT * FROM accounts ORDER BY id")
@@ -65,7 +59,6 @@ class TestTransactionSupport(unittest.TestCase):
             self.worker.execute("INSERT INTO accounts (id, balance) VALUES (?, ?)", (1, 100))
             self.worker.execute("INSERT INTO accounts (id, balance) VALUES (?, ?)", (2, 200))
         
-        time.sleep(1)
         
         token = self.worker.execute("SELECT * FROM accounts ORDER BY id")
         results = self.worker.fetch_results(token)
@@ -81,7 +74,6 @@ class TestTransactionSupport(unittest.TestCase):
         except ValueError:
             pass
         
-        time.sleep(1)
         
         token = self.worker.execute("SELECT * FROM accounts")
         results = self.worker.fetch_results(token)
@@ -96,7 +88,6 @@ class TestORMFunctionality(unittest.TestCase):
     def setUp(self):
         self.db_file = 'test_orm.db'
         self.worker = SqliteWorker(self.db_file)
-        time.sleep(0.5)
         
         # Create test table
         self.worker.execute("""
@@ -107,7 +98,6 @@ class TestORMFunctionality(unittest.TestCase):
                 age INTEGER
             )
         """)
-        time.sleep(0.5)
     
     def tearDown(self):
         self.worker.close()
@@ -122,7 +112,6 @@ class TestORMFunctionality(unittest.TestCase):
             'age': 30
         })
         self.worker.fetch_results(token)
-        time.sleep(1)
         
         token = self.worker.select('users', conditions={'name': 'Alice'})
         results = self.worker.fetch_results(token)
@@ -137,12 +126,10 @@ class TestORMFunctionality(unittest.TestCase):
         # Insert data
         token = self.worker.insert('users', {'name': 'Bob', 'email': 'bob@example.com', 'age': 25})
         self.worker.fetch_results(token)
-        time.sleep(1)
         
         # Update data
         token = self.worker.update('users', {'age': 26}, {'name': 'Bob'})
         self.worker.fetch_results(token)
-        time.sleep(1)
         
         # Verify update
         token = self.worker.select('users', conditions={'name': 'Bob'})
@@ -155,12 +142,10 @@ class TestORMFunctionality(unittest.TestCase):
         # Insert data
         token = self.worker.insert('users', {'name': 'Charlie', 'email': 'charlie@example.com', 'age': 35})
         self.worker.fetch_results(token)
-        time.sleep(1)
         
         # Delete data
         token = self.worker.delete('users', {'name': 'Charlie'})
         self.worker.fetch_results(token)
-        time.sleep(1)
         
         # Verify deletion
         token = self.worker.select('users', conditions={'name': 'Charlie'})
@@ -173,7 +158,6 @@ class TestORMFunctionality(unittest.TestCase):
         # Insert data
         token = self.worker.insert('users', {'name': 'David', 'email': 'david@example.com', 'age': 40})
         self.worker.fetch_results(token)
-        time.sleep(1)
         
         # Select specific columns
         token = self.worker.select('users', columns=['name', 'age'])
@@ -190,7 +174,6 @@ class TestORMFunctionality(unittest.TestCase):
         self.worker.insert('users', {'name': 'User1', 'age': 20})
         self.worker.insert('users', {'name': 'User2', 'age': 30})
         self.worker.insert('users', {'name': 'User3', 'age': 25})
-        time.sleep(1)
         
         # Select with order and limit
         token = self.worker.select('users', order_by='age DESC', limit=2)
@@ -208,7 +191,6 @@ class TestObservableQueries(unittest.TestCase):
         self.db_file = 'test_hooks.db'
         self.worker = SqliteWorker(self.db_file)
         self.hook_calls = []
-        time.sleep(0.5)
         
         # Create test table
         self.worker.execute("""
@@ -217,7 +199,6 @@ class TestObservableQueries(unittest.TestCase):
                 event_name TEXT
             )
         """)
-        time.sleep(0.5)
     
     def tearDown(self):
         self.worker.close()
@@ -231,8 +212,7 @@ class TestObservableQueries(unittest.TestCase):
         
         self.worker.register_hook('on_query', my_hook)
         
-        self.worker.execute("INSERT INTO events (event_name) VALUES (?)", ("test_event",))
-        time.sleep(1)
+        self.worker.run("INSERT INTO events (event_name) VALUES (?)", ("test_event",))
         
         self.assertGreater(len(self.hook_calls), 0)
         self.assertIn("INSERT", self.hook_calls[-1][0])
@@ -246,11 +226,9 @@ class TestObservableQueries(unittest.TestCase):
         
         self.worker.register_hook('on_insert', insert_hook)
         
-        self.worker.execute("INSERT INTO events (event_name) VALUES (?)", ("event1",))
-        time.sleep(1)
+        self.worker.run("INSERT INTO events (event_name) VALUES (?)", ("event1",))
         
         self.worker.execute("SELECT * FROM events")
-        time.sleep(1)
         
         # Only INSERT should trigger the hook
         self.assertEqual(len(insert_calls), 1)
@@ -261,14 +239,12 @@ class TestObservableQueries(unittest.TestCase):
             self.hook_calls.append((query, values))
         
         self.worker.register_hook('on_query', my_hook)
-        self.worker.execute("INSERT INTO events (event_name) VALUES (?)", ("event1",))
-        time.sleep(1)
+        self.worker.run("INSERT INTO events (event_name) VALUES (?)", ("event1",))
         
         initial_calls = len(self.hook_calls)
         
         self.worker.unregister_hook('on_query', my_hook)
-        self.worker.execute("INSERT INTO events (event_name) VALUES (?)", ("event2",))
-        time.sleep(1)
+        self.worker.run("INSERT INTO events (event_name) VALUES (?)", ("event2",))
         
         # Should not have increased
         self.assertEqual(len(self.hook_calls), initial_calls)
@@ -280,7 +256,6 @@ class TestDatabaseMigrations(unittest.TestCase):
     def setUp(self):
         self.db_file = 'test_migrations.db'
         self.worker = SqliteWorker(self.db_file)
-        time.sleep(0.5)
     
     def tearDown(self):
         self.worker.close()
@@ -298,7 +273,6 @@ class TestDatabaseMigrations(unittest.TestCase):
         """
         
         result = self.worker.apply_migration('001', 'create_products_table', migration_sql)
-        time.sleep(1)
         
         self.assertTrue(result)
         
@@ -313,9 +287,7 @@ class TestDatabaseMigrations(unittest.TestCase):
         migration_sql = "CREATE TABLE test_table (id INTEGER PRIMARY KEY)"
         
         result1 = self.worker.apply_migration('002', 'create_test_table', migration_sql)
-        time.sleep(1)
         result2 = self.worker.apply_migration('002', 'create_test_table', migration_sql)
-        time.sleep(1)
         
         self.assertTrue(result1)
         self.assertFalse(result2)  # Already applied
@@ -324,7 +296,6 @@ class TestDatabaseMigrations(unittest.TestCase):
         """Test getting list of applied migrations."""
         self.worker.apply_migration('001', 'migration_one', "SELECT 1")
         self.worker.apply_migration('002', 'migration_two', "SELECT 2")
-        time.sleep(1)
         
         migrations = self.worker.get_applied_migrations()
         
@@ -339,7 +310,6 @@ class TestDatabaseMigrations(unittest.TestCase):
         
         # Apply migration
         self.worker.apply_migration('003', 'rollback_test', up_sql)
-        time.sleep(1)
         
         # Verify table exists
         token = self.worker.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='rollback_test'")
@@ -348,7 +318,6 @@ class TestDatabaseMigrations(unittest.TestCase):
         
         # Rollback migration
         result = self.worker.rollback_migration('003', down_sql)
-        time.sleep(1)
         
         self.assertTrue(result)
         
@@ -374,7 +343,7 @@ class TestAutoReconnection(unittest.TestCase):
         """Test that auto_reconnect is enabled by default."""
         self.worker = SqliteWorker(self.db_file)
         self.assertTrue(self.worker.auto_reconnect)
-        self.assertEqual(self.worker.max_retries, 3)
+        self.assertEqual(self.worker.max_retries, 5)
     
     def test_custom_retry_settings(self):
         """Test custom retry settings."""
@@ -392,11 +361,9 @@ class TestAutoReconnection(unittest.TestCase):
     def test_basic_operations_with_reconnect(self):
         """Test that basic operations work with auto-reconnect enabled."""
         self.worker = SqliteWorker(self.db_file, auto_reconnect=True, max_retries=3)
-        time.sleep(0.5)
         
         self.worker.execute("CREATE TABLE test (id INTEGER PRIMARY KEY, value TEXT)")
         self.worker.execute("INSERT INTO test (value) VALUES (?)", ("test_value",))
-        time.sleep(1)
         
         token = self.worker.execute("SELECT * FROM test")
         results = self.worker.fetch_results(token)
@@ -411,7 +378,6 @@ class TestInputValidation(unittest.TestCase):
     def setUp(self):
         self.db_file = 'test_validation.db'
         self.worker = SqliteWorker(self.db_file)
-        time.sleep(0.5)
         
         # Create test table
         self.worker.execute("""
@@ -420,7 +386,6 @@ class TestInputValidation(unittest.TestCase):
                 name TEXT
             )
         """)
-        time.sleep(0.5)
     
     def tearDown(self):
         self.worker.close()
@@ -466,7 +431,6 @@ class TestInputValidation(unittest.TestCase):
         """Test that valid identifiers work correctly."""
         token = self.worker.insert('test_table', {'name': 'Alice'})
         self.worker.fetch_results(token)
-        time.sleep(0.5)
         
         token = self.worker.select('test_table', columns=['id', 'name'], 
                                    conditions={'name': 'Alice'}, 

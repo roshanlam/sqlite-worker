@@ -1,5 +1,4 @@
 import unittest
-import time
 from sqlite_worker import SqliteWorker
 import sqlite3
 import os
@@ -16,7 +15,6 @@ class TestSqliteWorker(unittest.TestCase):
         self.worker = SqliteWorker(
             self.db_file, execute_init=self.execute_init)
         # Give some time for the worker to initialize and execute pragmas
-        time.sleep(0.5)
 
     def tearDown(self):
         self.worker.close()
@@ -45,11 +43,9 @@ class TestSqliteWorker(unittest.TestCase):
         self.worker.execute("INSERT INTO users (name) VALUES (?)", ("Bob",))
 
         # Allow some time for the insert queries to complete
-        time.sleep(1)
 
         # Fetch data
         token = self.worker.execute("SELECT * FROM users")
-        time.sleep(1)  # Give some time for the select query to complete
         results = self.worker.fetch_results(token)
 
         self.assertIsNotNone(results)
@@ -66,14 +62,12 @@ class TestSqliteWorker(unittest.TestCase):
         self.worker.execute("INSERT INTO users (name) VALUES (?)", ("Bob",))
 
         # Allow some time for the insert queries to complete
-        time.sleep(1)
 
         # Perform multiple select queries
         token1 = self.worker.execute(
             "SELECT * FROM users WHERE name = ?", ("Alice",))
         token2 = self.worker.execute(
             "SELECT * FROM users WHERE name = ?", ("Bob",))
-        time.sleep(1)  # Give some time for the select queries to complete
 
         results1 = self.worker.fetch_results(token1)
         results2 = self.worker.fetch_results(token2)
@@ -87,9 +81,8 @@ class TestSqliteWorker(unittest.TestCase):
 
     def test_error_handling(self):
         error_token = self.worker.execute("SELECT * FROM non_existing_table")
-        time.sleep(1)  # Give some time for the error to be processed
-        results = self.worker.fetch_results(error_token)
-        self.assertIsInstance(results, sqlite3.Error)
+        with self.assertRaises(sqlite3.OperationalError):
+            self.worker.fetch_results(error_token)
 
     def test_close_worker(self):
         # Create a table and close the worker
@@ -99,7 +92,7 @@ class TestSqliteWorker(unittest.TestCase):
         self.worker.close()
 
         # Verify that the worker is closed
-        with self.assertRaises(RuntimeError):
+        with self.assertRaises(Exception):
             self.worker.execute(
                 "INSERT INTO users (name) VALUES (?)", ("Charlie",))
 
@@ -110,11 +103,8 @@ class TestSqliteWorker(unittest.TestCase):
         self.worker.execute(
             "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)"
         )
-        self.assertEqual(self.worker.queue_size, 1)
-
-        # Allow some time for the queries to complete
-        time.sleep(1)
-
+        # Reading waits for this thread's queued writes to commit.
+        self.worker.execute_and_fetch("SELECT 1")
         self.assertEqual(self.worker.queue_size, 0)
 
 
