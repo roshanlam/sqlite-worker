@@ -1,0 +1,55 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sqlite-worker"
+dynamic = ["version"]
+description = "Thread-safe and asyncio-safe SQLite for Python: one writer with group commit, pooled WAL readers, isolated transactions. No more 'database is locked'. Zero dependencies."
+readme = "ReadMe.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "Roshan Lamichhane" }]
+keywords = [
+    "sqlite", "sqlite3", "thread-safe", "threading", "asyncio", "async",
+    "database is locked", "wal", "connection pool", "group commit",
+    "write queue", "concurrency", "fastapi", "flask", "transactions", "migrations",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Framework :: AsyncIO",
+    "Topic :: Database",
+    "Typing :: Typed",
+]
+
+[project.urls]
+Homepage = "https://github.com/roshanlam/sqlite-worker"
+Documentation = "https://github.com/roshanlam/sqlite-worker#readme"
+Changelog = "https://github.com/roshanlam/sqlite-worker/blob/main/CHANGELOG.md"
+Issues = "https://github.com/roshanlam/sqlite-worker/issues"
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+
+[tool.setuptools]
+packages = ["sqlite_worker"]
+
+[tool.setuptools.dynamic]
+version = { attr = "sqlite_worker.__version__" }
+
+[tool.setuptools.package-data]
+sqlite_worker = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+faulthandler_timeout = 120

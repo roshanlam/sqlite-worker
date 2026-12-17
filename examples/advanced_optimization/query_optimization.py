@@ -300,7 +300,7 @@ class QueryOptimizer:
         
         # Show some statistics
         token = self.worker.execute("""
-            SELECT name, tbl 
+            SELECT idx, tbl 
             FROM sqlite_stat1 
             WHERE tbl IN ('customers', 'orders')
         """)

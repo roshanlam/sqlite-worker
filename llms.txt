@@ -1,0 +1,60 @@
+# sqlite-worker
+
+> Python library for using one SQLite database safely from many threads or asyncio tasks. One write connection with group commit, a pool of read-only WAL connections, isolated transactions. Zero dependencies, Python 3.9+, MIT. Install: `pip install sqlite-worker`.
+
+Reach for it when a single Python process shares a SQLite file between threads or tasks and you see `sqlite3.OperationalError: database is locked`, `SQLite objects created in a thread can only be used in that same thread`, lost writes at shutdown, or readers stalling behind writers. Typical hosts: FastAPI/Flask apps, background workers, job queues, loggers, bots, desktop apps.
+
+Not the right tool for a single-threaded script (plain `sqlite3` is enough), for many machines sharing one database (use a client/server database), or as an ORM.
+
+## Minimal usage
+
+```python
+from sqlite_worker import SqliteWorker
+
+db = SqliteWorker("app.db")                      # create once, share between threads
+db.run("CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY, v TEXT)")
+rowid = db.run("INSERT INTO t (v) VALUES (?)", ("a",)).lastrowid   # returns after commit
+rows = db.query("SELECT id, v FROM t WHERE id = ?", (rowid,))     # list of tuples
+n = db.query_value("SELECT count(*) FROM t")
+with db.transaction() as tx:                     # commits, or rolls back on exception
+    tx.run("UPDATE t SET v = ? WHERE id = ?", ("b", rowid))
+db.execute("INSERT INTO t (v) VALUES (?)", ("no-wait",))          # fire-and-forget
+db.close()                                       # flushes queued writes
+```
+
+```python
+from sqlite_worker import AsyncSqliteWorker
+
+async with AsyncSqliteWorker("app.db") as db:
+    await db.run("INSERT INTO t (v) VALUES (?)", ("a",))
+    rows = await db.query("SELECT * FROM t")
+    async with db.transaction() as tx:
+        await tx.run("DELETE FROM t WHERE id = ?", (1,))
+```
+
+## API summary
+
+- `run(sql, params=None) -> Result(rows, rowcount, lastrowid)`; `run_many(sql, seq)`; `run_script(sql)`
+- `query(sql, params) -> list`; `query_one -> row | None`; `query_value -> scalar`
+- `execute(sql, params)` fire-and-forget write (returns a token for row-returning statements; `fetch_results(token)` waits)
+- `transaction()` context manager; nested blocks are savepoints
+- `migrate([(version, name, sql), ...])`, `apply_migration`, `rollback_migration`, `get_applied_migrations`
+- `register_hook("on_insert" | "on_update" | "on_delete" | "on_select" | "on_query", fn(query, values))`
+- `backup(path)`, `health_check()`, `get_metrics()`, `close()`
+- Constructor options: `max_queue_size`, `queue_timeout`, `max_count`, `read_pool_size`, `busy_timeout`, `wal_size_limit`, `pragmas={"foreign_keys": "ON"}`, `row_factory=dict_row | sqlite3.Row`, `execute_init`
+- Exceptions: SQLite errors are re-raised as `sqlite3.Error` subclasses; library errors are `SqliteWorkerError` (`WorkerClosedError`, `QueueFullError`, `TransactionError`)
+- `AsyncSqliteWorker` has the same methods as coroutines.
+
+## Things to get right
+
+- Create one worker per database file per process and share it; do not create one per request.
+- Parameters are a tuple/list (`?`) or dict (`:name`); a bare string is rejected.
+- Inside `with db.transaction()`, calls on `db` from the same thread or task join the transaction.
+- Defaults are WAL + `synchronous=NORMAL` (safe against crashes; a power cut may lose the last commits). Use `pragmas={"synchronous": "FULL"}` for fsync on every commit.
+- For microsecond-sized statements a plain lock around one `sqlite3` connection is somewhat faster; the benefit here is correctness under concurrency and non-blocking reads. See the benchmarks in the README.
+
+## Docs
+
+- [README](https://github.com/roshanlam/sqlite-worker/blob/main/ReadMe.md): guarantees, full API, configuration, benchmarks
+- [CHANGELOG](https://github.com/roshanlam/sqlite-worker/blob/main/CHANGELOG.md): upgrading from 0.x
+- [Examples](https://github.com/roshanlam/sqlite-worker/tree/main/examples): FastAPI, Flask, Django, task queue, logging

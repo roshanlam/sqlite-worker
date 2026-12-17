@@ -78,13 +78,12 @@ Have an idea? [Submit a feature request](https://github.com/roshanlam/sqlite-wor
 
 3. **Install Dependencies**
    ```bash
-   pip install -r requirements.txt
+   pip install -e ".[dev]"
    ```
 
 4. **Run Tests**
    ```bash
-   python tests.py
-   python test_new_features.py
+   pytest
    ```
 
 5. **Create a Branch**
@@ -114,8 +113,7 @@ Have an idea? [Submit a feature request](https://github.com/roshanlam/sqlite-wor
 3. **Test Your Changes**
    ```bash
    # Run all tests
-   python tests.py
-   python test_new_features.py
+   pytest
    
    # Test specific functionality
    python -c "from sqlite_worker import SqliteWorker; worker = SqliteWorker(':memory:'); print('OK')"
@@ -299,7 +297,7 @@ These issues are:
 ### Running Individual Tests
 
 ```bash
-python -m unittest tests.TestSqliteWorker.test_create_table_and_insert
+pytest tests/test_core.py -k test_run_returns_result
 ```
 
 ### Debugging
@@ -313,14 +311,14 @@ logging.basicConfig(level=logging.DEBUG)
 ### Performance Testing
 
 ```bash
-python test_performance.py
+python benchmarks/bench.py
 ```
 
 ### Code Coverage
 
 ```bash
 pip install coverage
-coverage run -m unittest tests
+coverage run -m pytest
 coverage report
 coverage html  # Generate HTML report
 ```
